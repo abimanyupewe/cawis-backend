@@ -49,3 +49,31 @@ Catatan per fase. Jangan commit/merge otomatis; perubahan dibiarkan untuk direvi
   - Detail error internal tidak dikirim ke response.
 - TBD / blocker:
   - Database (Drizzle schema + migration) masuk Fase 2.
+## Fase 2 — Database (branch `feat/backend-fase-2-database`)
+
+- Status: selesai
+- Tanggal: 2026-12-22
+- Catatan branch: branch ini dibuat dari `development` lokal yang belum memuat Fase 1; file Fase 2 dibuat terpisah agar tetap kompatibel saat digabung dengan Fase 1.
+- Perubahan:
+  - Tambah schema Drizzle di `src/infrastructure/database/schema/`:
+    - `auth.ts`: `users`, `refresh_tokens`.
+    - `domain.ts`: `accounts`, `categories`, `transfer_groups`, `transactions`, `pockets`, `pocket_transactions`, `budgets`, `financial_goals`, `goal_contributions`.
+    - `sync.ts`: `sync_changes`, `idempotency_records`.
+  - Tambah koneksi Drizzle + Neon WebSocket pool di `src/infrastructure/database/client.ts` (`createDatabase(connectionString)`).
+  - Tambah `drizzle.config.ts` (memakai `DATABASE_URL_UNPOOLED` untuk migration, fallback `DATABASE_URL`).
+  - Tambah migration `drizzle/0000_loose_pet_avengers.sql` dan meta journal/snapshot.
+  - Tambah script npm `db:generate` dan `db:migrate`.
+  - Tambah dependency `drizzle-kit`, `dotenv`, `ws`, `@types/ws`.
+- Verifikasi:
+  - `npm run typecheck` lulus.
+  - `npm test` lulus (1 smoke test).
+  - `npm run db:generate` menghasilkan 13 tabel.
+  - `npm run db:migrate` berhasil diterapkan ke Neon.
+  - Query `information_schema.tables` mengonfirmasi 13 tabel ada.
+- Keputusan:
+  - Nominal dan revision memakai `BIGINT` mode `number`.
+  - Tipe domain/enum disimpan sebagai `TEXT` karena kontrak domain final masih TBD.
+  - Runtime memakai `DATABASE_URL` (pooled) + `drizzle-orm/neon-serverless`; migration memakai `DATABASE_URL_UNPOOLED` (direct).
+- TBD / blocker:
+  - Composite FK ownership `(user_id, parent_id)` belum diterapkan (menunggu keputusan desain).
+  - Wiring DB ke app/auth/sync masuk fase berikutnya.

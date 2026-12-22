@@ -1,12 +1,13 @@
 # AGENTS.md
 
-Hono app on Vercel. `src/index.ts` loads validated env and default-exports `createApp(env)` from `src/app.ts`; Vercel runs it as the function. Auth decision: self-managed JWT + refresh tokens on Neon PostgreSQL. No DB, auth, or sync modules are wired yet.
+Hono app on Vercel. `src/index.ts` loads validated env and default-exports `createApp(env)` from `src/app.ts`; Vercel runs it as the function. Auth decision: self-managed JWT + refresh tokens on Neon PostgreSQL. Drizzle schema/client live in `src/infrastructure/database/`; auth and sync endpoints are not wired yet.
 
 ## Repo state
 
 - Package manager: npm (`package-lock.json`). Ignore `pnpm-workspace.yaml`; there is no pnpm lockfile.
-- Scripts: `npm run typecheck` (`tsc --noEmit`) and `npm test` (Vitest). No lint or formatter configured.
-- `tests/` and `vitest.config.ts` are included in `tsconfig.json`, so `rootDir` is `.`.
+- Scripts: `npm run typecheck` (`tsc --noEmit`), `npm test` (Vitest), `npm run db:generate`, `npm run db:migrate`. No lint or formatter configured.
+- `tests/`, `vitest.config.ts`, and `drizzle.config.ts` are included in `tsconfig.json`, so `rootDir` is `.`.
+- Migrations live in `drizzle/` and are committed. `drizzle.config.ts` uses `DATABASE_URL_UNPOOLED` (direct) or falls back to `DATABASE_URL`; runtime uses pooled `DATABASE_URL` via `createDatabase()` with Neon WebSocket (`ws`) driver for interactive transactions.
 - `.env.example` documents required env vars; real `.env` is gitignored.
 - Parent Flutter app lives at `../cawis`; this backend is a separate project.
 - Never auto-commit or auto-merge; work stays in the working tree for the user to commit. Merge target is `dev`.
