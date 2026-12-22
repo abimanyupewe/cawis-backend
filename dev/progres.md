@@ -25,4 +25,27 @@ Catatan per fase. Jangan commit/merge otomatis; perubahan dibiarkan untuk direvi
   - Test memakai Vitest.
 - TBD / blocker:
   - Provider auth tidak diperlukan lagi (self-managed).
-  - Akan dilanjutkan ke Fase 1: fondasi HTTP (validasi env, request ID, error envelope, CORS, `/health`).
+
+## Fase 1 — Fondasi HTTP (branch `feat/backend-fase-1-http-foundation`)
+
+- Status: selesai
+- Tanggal: 2026-12-22
+- Perubahan:
+  - Tambah `src/config/env.ts`: validasi env pakai Zod, fail-fast tanpa membocorkan nilai, parser `CORS_ORIGINS`.
+  - Pisah `src/app.ts` (`createApp(env)`) dari `src/index.ts` (entrypoint Vercel).
+  - Tambah request ID middleware (`X-Request-Id`, generated `req_<uuid>`, echo incoming valid ID).
+  - Tambah error envelope standar (`src/shared/errors/app-error.ts`) dan handler 404/AppError/HTTPException/500.
+  - Tambah CORS middleware berbasis whitelist `CORS_ORIGINS`.
+  - Tambah `GET /health` publik dengan response `{ data: { status: "ok" }, meta: { request_id } }`.
+  - Tambah dependency `zod`.
+  - Tambah test terkelompok `tests/app.test.ts` (env, health, request ID, error envelope, CORS, AppError).
+  - Perbarui `AGENTS.md` (catatan Hono CLI tidak memuat `.env`).
+- Verifikasi:
+  - `npm run typecheck` lulus.
+  - `npm test` lulus (7 test).
+  - `hono request /health` dengan `.env` mengembalikan 200 OK.
+- Keputusan:
+  - `CORS_ORIGINS` dipisah koma; nilai `*` mengizinkan semua origin.
+  - Detail error internal tidak dikirim ke response.
+- TBD / blocker:
+  - Database (Drizzle schema + migration) masuk Fase 2.

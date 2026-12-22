@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Hono app on Vercel. `src/index.ts` default-exports the Hono app; Vercel runs it as the function. Currently a starter stub (`GET /` only); no DB, auth, Drizzle, or Zod are wired yet. Auth decision: self-managed JWT + refresh tokens on Neon PostgreSQL.
+Hono app on Vercel. `src/index.ts` loads validated env and default-exports `createApp(env)` from `src/app.ts`; Vercel runs it as the function. Auth decision: self-managed JWT + refresh tokens on Neon PostgreSQL. No DB, auth, or sync modules are wired yet.
 
 ## Repo state
 
@@ -15,7 +15,7 @@ Hono app on Vercel. `src/index.ts` default-exports the Hono app; Vercel runs it 
 
 - `npm install`
 - `npm run typecheck`, `npm test`
-- `npx hono --help`; use the Hono CLI (`hono request <path>`, `hono routes`, `hono batch -`) to check changes instead of starting a dev server. It prints JSON to stdout.
+- `npx hono --help`; use the Hono CLI (`hono request <path>`, `hono routes`, `hono batch -`) to check changes instead of starting a dev server. It prints JSON to stdout. It does not load `.env` itself, so run it as `node --env-file=.env ./node_modules/@hono/cli/dist/cli.js request /health`.
 - `vc dev` starts the local server for humans only; do not start it to check your work.
 - `vc build` builds, `vc deploy` deploys (needs global Vercel CLI).
 
