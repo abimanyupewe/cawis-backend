@@ -58,5 +58,6 @@ Pastikan response `200` dengan `{ "data": { "status": "ok" }, "meta": { "request
 ## Catatan
 
 - `dev/`, `tests/`, `.env*` dikecualikan dari upload deploy lewat `.vercelignore`.
+- Vercel Hono preset memilih entrypoint `src/app.ts`/`src/server.ts` lebih dulu dari `src/index.ts`; factory app sengaja diberi nama `src/create-app.ts`, dan `src/index.ts` mengimpor tipe dari `hono` agar terdeteksi sebagai entrypoint.
 - Rate limit saat ini in-memory per instance; trafik multi-instance butuh shared store.
 - jika CLI melaporkan project tidak ter-link, jalankan ulang `npx vercel link`.
