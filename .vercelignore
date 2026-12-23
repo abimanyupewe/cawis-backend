@@ -1,0 +1,7 @@
+.env
+.env.*
+dev/
+tests/
+vitest.config.ts
+drizzle.config.ts
+*.md

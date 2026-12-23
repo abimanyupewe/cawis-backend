@@ -5,10 +5,12 @@
     "strict": true,
     "skipLibCheck": true,
     "types": ["node"],
+    "typeRoots": ["./node_modules/@types"],
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx",
-    "rootDir": "./src",
+    "rootDir": ".",
     "outDir": "./dist"
   },
+  "include": ["src", "tests", "vitest.config.ts", "drizzle.config.ts"],
   "exclude": ["node_modules"]
 }
