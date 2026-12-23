@@ -158,3 +158,29 @@ Catatan per fase. Jangan commit/merge otomatis; perubahan dibiarkan untuk direvi
 - TBD / blocker:
   - Retensi tombstone belum ditentukan.
   - Rate limit dan batas ukuran body belum diterapkan (masuk Fase 6 hardening).
+
+## Fase 6 — Hardening (branch `feat/backend-fase-6-hardening`)
+
+- Status: selesai
+- Tanggal: 2026-12-23
+- Perubahan:
+  - Tambah env `BODY_LIMIT_BYTES` (default 1 MiB), `RATE_LIMIT_MAX` (default 100), `RATE_LIMIT_WINDOW_MS` (default 60 detik) di `src/config/env.ts` dan `.env.example`.
+  - Tambah security headers via `secureHeaders()` Hono.
+  - Tambah body limit middleware (`413` + error envelope standar) untuk semua request.
+  - Tambah rate limit in-memory per IP untuk `/api/v1/*` (`429 RATE_LIMITED` + `Retry-After`); OPTIONS tidak dihitung.
+  - Tambah structured request logger (JSON: request_id, method, path, status, duration_ms) yang tidak mencatat body/token/payload; nonaktif saat `NODE_ENV=test`.
+  - Tambah test `tests/hardening.test.ts`: security headers, body limit 413, rate limit 429 + Retry-After, log aman tanpa token.
+  - Perbarui `README.md` dengan cara run lokal, perintah database, daftar endpoint, dan catatan hardening.
+  - Perbarui `AGENTS.md`.
+- Verifikasi:
+  - `npm run typecheck` lulus.
+  - `npm test` lulus (25 test).
+  - `hono request /health` mengembalikan 200 OK dengan header keamanan.
+- Keputusan:
+  - Rate limit in-memory per instance (cukup untuk MVP/single instance Vercel); ada komentar `shortcut:` untuk diganti shared store saat multi-instance.
+  - Body limit global memakai envelope error yang sama (`VALIDATION_ERROR`, status 413).
+  - Logger hanya metadata request; query string tidak dicatat.
+- TBD / blocker:
+  - Rate limit terdistribusi (Redis/Upstash) untuk produksi multi-instance.
+  - Retensi tombstone & kebijakan penghapusan akun masih belum ditetapkan.
+  - Monitoring/alerting dan OpenAPI belum dibuat.

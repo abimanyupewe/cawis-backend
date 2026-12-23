@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import { secureHeaders } from 'hono/secure-headers'
 import type { Env } from './config/env.js'
 import { getCorsOrigins } from './config/env.js'
 import { createDatabase, type Database } from './infrastructure/database/client.js'
@@ -7,8 +8,11 @@ import { createAuthRoutes } from './modules/auth/routes.js'
 import { createSyncRoutes } from './modules/sync/routes.js'
 import { createUsersRoutes } from './modules/users/routes.js'
 import { AppError, errorBody } from './shared/errors/app-error.js'
+import { bodyLimitMiddleware } from './shared/middleware/body-limit.js'
 import { requestIdMiddleware } from './shared/middleware/request-id.js'
 import { corsMiddleware } from './shared/middleware/cors.js'
+import { loggerMiddleware } from './shared/middleware/logger.js'
+import { rateLimitMiddleware } from './shared/middleware/rate-limit.js'
 import type { AppEnv } from './shared/types.js'
 
 export function createApp(env: Env, deps: { db?: Database } = {}) {
@@ -16,7 +20,14 @@ export function createApp(env: Env, deps: { db?: Database } = {}) {
   const app = new Hono<AppEnv>()
 
   app.use('*', requestIdMiddleware)
+  app.use('*', loggerMiddleware(env.NODE_ENV !== 'test'))
+  app.use('*', secureHeaders())
+  app.use('*', bodyLimitMiddleware(env.BODY_LIMIT_BYTES))
   app.use('*', corsMiddleware(getCorsOrigins(env.CORS_ORIGINS)))
+  app.use(
+    '/api/v1/*',
+    rateLimitMiddleware({ limit: env.RATE_LIMIT_MAX, windowMs: env.RATE_LIMIT_WINDOW_MS }),
+  )
 
   app.get('/health', (c) =>
     c.json({

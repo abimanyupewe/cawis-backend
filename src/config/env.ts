@@ -14,6 +14,9 @@ export const envSchema = z.object({
   AUTH_ACCESS_TOKEN_TTL: nonEmptyString.default('15m'),
   AUTH_REFRESH_TOKEN_TTL: nonEmptyString.default('30d'),
   TEST_DATABASE_URL: z.string().optional(),
+  BODY_LIMIT_BYTES: z.coerce.number().int().min(1).default(1_048_576),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60_000),
 })
 
 export type Env = z.infer<typeof envSchema>
