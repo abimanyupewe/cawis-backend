@@ -9,6 +9,7 @@ Hono app on Vercel. `src/index.ts` loads validated env and default-exports `crea
 - `tests/`, `vitest.config.ts`, and `drizzle.config.ts` are included in `tsconfig.json`, so `rootDir` is `.`.
 - Migrations live in `drizzle/` and are committed. `drizzle.config.ts` uses `DATABASE_URL_UNPOOLED` (direct) or falls back to `DATABASE_URL`; runtime uses pooled `DATABASE_URL` via `createDatabase()` with Neon WebSocket (`ws`) driver for interactive transactions.
 - `.env.example` documents required env vars; real `.env` is gitignored. Auth tests load `.env` via `dotenv/config` and clean up their own user.
+- Hardening: global body limit (`BODY_LIMIT_BYTES`), in-memory per-IP rate limit on `/api/v1/*` (`RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS`), Hono `secureHeaders`, and structured metadata-only request logs (disabled in `NODE_ENV=test`). Rate limit is per instance, not shared across Vercel instances.
 - Auth crypto: `jose` for JWT and `@noble/hashes` for Argon2id. Do not switch to native Argon2 addons (`@node-rs/argon2` / `argon2`): Hono CLI's esbuild fails on `.node` files.
 - Parent Flutter app lives at `../cawis`; this backend is a separate project.
 - Never auto-commit or auto-merge; work stays in the working tree for the user to commit. Merge target is `dev`.
