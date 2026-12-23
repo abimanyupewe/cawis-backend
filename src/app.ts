@@ -4,6 +4,7 @@ import type { Env } from './config/env.js'
 import { getCorsOrigins } from './config/env.js'
 import { createDatabase, type Database } from './infrastructure/database/client.js'
 import { createAuthRoutes } from './modules/auth/routes.js'
+import { createSyncRoutes } from './modules/sync/routes.js'
 import { createUsersRoutes } from './modules/users/routes.js'
 import { AppError, errorBody } from './shared/errors/app-error.js'
 import { requestIdMiddleware } from './shared/middleware/request-id.js'
@@ -26,6 +27,7 @@ export function createApp(env: Env, deps: { db?: Database } = {}) {
 
   app.route('/api/v1/auth', createAuthRoutes(db, env))
   app.route('/api/v1/users', createUsersRoutes(db, env))
+  app.route('/api/v1/sync', createSyncRoutes(db, env))
 
   app.notFound((c) =>
     c.json(
