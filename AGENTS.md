@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Hono app on Vercel. `src/index.ts` loads validated env and default-exports `createApp(env)` from `src/app.ts`; Vercel runs it as the function. Auth decision: self-managed JWT + refresh tokens on Neon PostgreSQL. Drizzle schema/client live in `src/infrastructure/database/`; auth and sync endpoints are not wired yet.
+Hono app on Vercel. `src/index.ts` loads validated env and default-exports `createApp(env)` from `src/app.ts`; Vercel runs it as the function. Auth: self-managed Argon2id passwords + JWT access tokens + opaque rotating refresh tokens (hashed in DB) on Neon PostgreSQL. Drizzle schema/client live in `src/infrastructure/database/`; auth/user routes are under `/api/v1/auth` and `/api/v1/users`, sync endpoints are not wired yet.
 
 ## Repo state
 
@@ -8,7 +8,8 @@ Hono app on Vercel. `src/index.ts` loads validated env and default-exports `crea
 - Scripts: `npm run typecheck` (`tsc --noEmit`), `npm test` (Vitest), `npm run db:generate`, `npm run db:migrate`. No lint or formatter configured.
 - `tests/`, `vitest.config.ts`, and `drizzle.config.ts` are included in `tsconfig.json`, so `rootDir` is `.`.
 - Migrations live in `drizzle/` and are committed. `drizzle.config.ts` uses `DATABASE_URL_UNPOOLED` (direct) or falls back to `DATABASE_URL`; runtime uses pooled `DATABASE_URL` via `createDatabase()` with Neon WebSocket (`ws`) driver for interactive transactions.
-- `.env.example` documents required env vars; real `.env` is gitignored.
+- `.env.example` documents required env vars; real `.env` is gitignored. Auth tests load `.env` via `dotenv/config` and clean up their own user.
+- Auth crypto: `jose` for JWT and `@noble/hashes` for Argon2id. Do not switch to native Argon2 addons (`@node-rs/argon2` / `argon2`): Hono CLI's esbuild fails on `.node` files.
 - Parent Flutter app lives at `../cawis`; this backend is a separate project.
 - Never auto-commit or auto-merge; work stays in the working tree for the user to commit. Merge target is `dev`.
 
