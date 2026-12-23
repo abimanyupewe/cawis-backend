@@ -84,6 +84,18 @@ type EntityConfig = {
   toColumns: (payload: Record<string, unknown>) => Record<string, unknown>
 }
 
+const INTERNAL_COLUMNS = new Set(['id', 'userId', 'revision', 'createdAt', 'updatedAt', 'deletedAt'])
+
+export function rowToPayload(row: Record<string, unknown>): Record<string, unknown> {
+  const payload: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(row)) {
+    if (INTERNAL_COLUMNS.has(key)) continue
+    const snake = key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
+    payload[snake] = value
+  }
+  return payload
+}
+
 const asDate = (value: unknown) => new Date(value as string)
 
 export const ENTITIES = {

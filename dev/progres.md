@@ -134,3 +134,27 @@ Catatan per fase. Jangan commit/merge otomatis; perubahan dibiarkan untuk direvi
   - Kontrak payload final tiap entity perlu diselaraskan dengan mobile.
   - Sync pull (cursor + tombstone) masuk Fase 5.
   - Rate limit dan batas ukuran body belum diterapkan.
+
+## Fase 5 — Sync Pull (branch `feat/backend-fase-5-sync-pull`)
+
+- Status: selesai
+- Tanggal: 2026-12-23
+- Perubahan:
+  - Tambah `src/modules/sync/cursor.ts`: cursor opaque terikat `userId` + sequence, ditandatangani HMAC-SHA256 memakai `AUTH_JWT_SECRET`, validasi timing-safe.
+  - Tambah `GET /api/v1/sync/changes?cursor=<opaque>&limit=100` privat di `src/modules/sync/routes.ts`.
+    - `limit` default 100, min 1, max 500.
+    - Query `sync_changes` milik user dengan `sequence > cursor`, urut `sequence ASC`, ambil `limit + 1` untuk `has_more`.
+    - Payload upsert diambil dari state entity saat ini (konversi camelCase DB → snake_case); delete/tombstone mengembalikan `payload: null`.
+    - `next_cursor` = cursor sequence terakhir halaman; cursor dari user lain atau dimodifikasi ditolak 400.
+  - Tambah helper `rowToPayload` di `src/modules/sync/entities.ts`.
+  - Tambah test `tests/sync-pull.test.ts`: auth, validasi cursor/limit, urutan perubahan + payload + tombstone, pagination, cursor user binding/tamper, isolasi antar user.
+- Verifikasi:
+  - `npm run typecheck` lulus.
+  - `npm test` lulus (21 test).
+  - `hono routes` mencantumkan `GET /api/v1/sync/changes`.
+- Keputusan:
+  - Cursor ditandatangani HMAC agar tidak bisa dipalsukan; bukan sekadar base64.
+  - `sync_changes` tidak menyimpan snapshot payload (sesuai open decision desain DB), jadi pull mengembalikan state entity terkini untuk upsert.
+- TBD / blocker:
+  - Retensi tombstone belum ditentukan.
+  - Rate limit dan batas ukuran body belum diterapkan (masuk Fase 6 hardening).

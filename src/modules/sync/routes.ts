@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq, gt } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type { Env } from '../../config/env.js'
@@ -12,7 +12,8 @@ import { AppError } from '../../shared/errors/app-error.js'
 import { parseValue } from '../../shared/http/validate.js'
 import { requireAuth } from '../../shared/middleware/auth.js'
 import type { AppEnv } from '../../shared/types.js'
-import { ENTITIES, ENTITY_TYPES, type EntityType } from './entities.js'
+import { decodeCursor, encodeCursor } from './cursor.js'
+import { ENTITIES, ENTITY_TYPES, rowToPayload, type EntityType } from './entities.js'
 
 const MAX_BATCH_SIZE = 100
 // shortcut: batch atomicity is partial-success per operation; revisit if SRS picks all-or-nothing batches
@@ -29,6 +30,11 @@ const operationSchema = z.object({
 const pushSchema = z.object({
   schema_version: z.literal(1),
   operations: z.array(operationSchema).min(1).max(MAX_BATCH_SIZE),
+})
+
+const pullQuerySchema = z.object({
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
 })
 
 type Operation = z.infer<typeof operationSchema>
@@ -282,6 +288,66 @@ export function createSyncRoutes(db: Database, env: Env) {
     }
 
     return c.json({ data: { results }, meta: { request_id: c.get('requestId') } })
+  })
+
+  routes.get('/changes', async (c) => {
+    const query = parseValue(pullQuerySchema, c.req.query())
+    const userId = c.get('userId')
+    const afterSequence = query.cursor ? decodeCursor(env, userId, query.cursor) : 0
+
+    const rows = await db
+      .select()
+      .from(syncChanges)
+      .where(and(eq(syncChanges.userId, userId), gt(syncChanges.sequence, afterSequence)))
+      .orderBy(asc(syncChanges.sequence))
+      .limit(query.limit + 1)
+
+    const hasMore = rows.length > query.limit
+    const page = hasMore ? rows.slice(0, query.limit) : rows
+    const rowCache = new Map<string, Record<string, unknown> | null>()
+
+    const changes = []
+    for (const row of page) {
+      let payload: Record<string, unknown> | null = null
+      if (row.operation !== 'delete') {
+        const cacheKey = `${row.entityType}:${row.entityId}`
+        if (!rowCache.has(cacheKey)) {
+          const config = ENTITIES[row.entityType as EntityType]
+          const table = config?.table as any
+          if (!table) {
+            rowCache.set(cacheKey, null)
+          } else {
+            const [entity] = await (db as any)
+              .select()
+              .from(table)
+              .where(eq(table.id, row.entityId))
+              .limit(1)
+            rowCache.set(cacheKey, entity ?? null)
+          }
+        }
+        const entity = rowCache.get(cacheKey)
+        payload = entity ? rowToPayload(entity) : null
+      }
+      changes.push({
+        sequence: row.sequence,
+        entity_type: row.entityType,
+        entity_id: row.entityId,
+        operation: row.operation,
+        revision: row.revision,
+        payload,
+        changed_at: row.changedAt,
+      })
+    }
+
+    const lastSequence = page.length > 0 ? page[page.length - 1].sequence : afterSequence
+    return c.json({
+      data: {
+        changes,
+        next_cursor: encodeCursor(env, userId, lastSequence),
+        has_more: hasMore,
+      },
+      meta: { request_id: c.get('requestId') },
+    })
   })
 
   return routes
