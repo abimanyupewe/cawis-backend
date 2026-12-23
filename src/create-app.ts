@@ -1,8 +1,10 @@
+import { Scalar } from '@scalar/hono-api-reference'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import type { Env } from './config/env.js'
 import { getCorsOrigins } from './config/env.js'
+import { openApiDocument } from './docs/openapi.js'
 import { createDatabase, type Database } from './infrastructure/database/client.js'
 import { createAuthRoutes } from './modules/auth/routes.js'
 import { createSyncRoutes } from './modules/sync/routes.js'
@@ -39,6 +41,9 @@ export function createApp(env: Env, deps: { db?: Database } = {}) {
   app.route('/api/v1/auth', createAuthRoutes(db, env))
   app.route('/api/v1/users', createUsersRoutes(db, env))
   app.route('/api/v1/sync', createSyncRoutes(db, env))
+
+  app.get('/openapi.json', (c) => c.json(openApiDocument))
+  app.get('/docs', Scalar({ url: '/openapi.json' }))
 
   app.notFound((c) =>
     c.json(

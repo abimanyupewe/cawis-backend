@@ -106,6 +106,8 @@ Backend memakai modular monolith dengan pemisahan konfigurasi, middleware/error 
 │   ├── create-app.ts                    # Rakit middleware, route, error handler
 │   ├── config/
 │   │   └── env.ts                       # Validasi env Zod, parsing CORS origins
+│   ├── docs/
+│   │   └── openapi.ts                   # OpenAPI 3.0 spec untuk Scalar
 │   ├── infrastructure/
 │   │   └── database/
 │   │       ├── client.ts                # createDatabase(): Drizzle + Neon Pool
@@ -234,6 +236,8 @@ Kode error: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `RESOURCE_NOT_FO
 | GET | `/api/v1/users/me` | Bearer | Profil pengguna saat ini |
 | POST | `/api/v1/sync/push` | Bearer + `Idempotency-Key` | Push batch perubahan |
 | GET | `/api/v1/sync/changes` | Bearer | Pull perubahan incremental |
+| GET | `/docs` | Publik | Dokumentasi API interaktif (Scalar) |
+| GET | `/openapi.json` | Publik | OpenAPI specification |
 
 ### Health
 
@@ -575,7 +579,8 @@ Status saat ini: **MVP backend selesai dan siap untuk integrasi development mobi
 - `operation_id` belum di-dedupe per operasi; idempotency saat ini per request melalui `Idempotency-Key`.
 - Retensi tombstone dan kebijakan penghapusan akun belum ditetapkan.
 - Rate limit masih in-memory per instance; untuk trafik multi-instance di Vercel diperlukan shared store (misalnya Redis/Upstash).
-- Belum ada fitur reset password, verifikasi email, ganti password, manajemen device, monitoring/alerting, atau spesifikasi OpenAPI.
+- Belum ada fitur reset password, verifikasi email, ganti password, manajemen device, atau monitoring/alerting.
+- OpenAPI spec di `src/docs/openapi.ts` masih ditulis manual dan perlu disinkronkan saat route berubah; belum di-generate otomatis dari Zod/route.
 - Batch sync bersifat partial-success per operasi; keputusan final atomic vs partial masih terbuka di dokumen desain.
 - Repository ini belum memiliki file `LICENSE`; tentukan lisensi sebelum dipublikasikan sebagai open source.
 
@@ -585,6 +590,7 @@ Status saat ini: **MVP backend selesai dan siap untuk integrasi development mobi
 - [`dev/BACKEND-SRS.md`](dev/BACKEND-SRS.md) — software requirements specification.
 - [`dev/BACKEND-SDD.md`](dev/BACKEND-SDD.md) — software design description.
 - [`dev/API-SPECIFICATION.md`](dev/API-SPECIFICATION.md) — spesifikasi API draft.
+- [`dev/ENDPOINTS.md`](dev/ENDPOINTS.md) — daftar endpoint implementasi dan contoh request/response.
 - [`dev/DATABASE-DESIGN.md`](dev/DATABASE-DESIGN.md) — desain database.
 - [`dev/DEPLOYMENT.md`](dev/DEPLOYMENT.md) — runbook deployment Vercel.
 - [`dev/progres.md`](dev/progres.md) — catatan progres per fase.

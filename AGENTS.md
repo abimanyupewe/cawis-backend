@@ -7,6 +7,7 @@ Hono app on Vercel. `src/index.ts` loads validated env and default-exports `crea
 - Package manager: npm (`package-lock.json`). Ignore `pnpm-workspace.yaml`; there is no pnpm lockfile.
 - Scripts: `npm run typecheck` (`tsc --noEmit`), `npm test` (Vitest), `npm run db:generate`, `npm run db:migrate`. No lint or formatter configured.
 - `tests/`, `vitest.config.ts`, and `drizzle.config.ts` are included in `tsconfig.json`, so `rootDir` is `.`.
+- API docs: Scalar UI at `GET /docs`, OpenAPI JSON at `GET /openapi.json`, spec lives in `src/docs/openapi.ts`; endpoint reference is in `dev/ENDPOINTS.md`.
 - Migrations live in `drizzle/` and are committed. `drizzle.config.ts` uses `DATABASE_URL_UNPOOLED` (direct) or falls back to `DATABASE_URL`; runtime uses pooled `DATABASE_URL` via `createDatabase()` with Neon WebSocket (`ws`) driver for interactive transactions.
 - `.env.example` documents required env vars; real `.env` is gitignored. Auth tests load `.env` via `dotenv/config` and clean up their own user.
 - Hardening: global body limit (`BODY_LIMIT_BYTES`), in-memory per-IP rate limit on `/api/v1/*` (`RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_MS`), Hono `secureHeaders`, and structured metadata-only request logs (disabled in `NODE_ENV=test`). Rate limit is per instance, not shared across Vercel instances.
