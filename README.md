@@ -1,45 +1,150 @@
+<div align="center">
+
 # CAWIS Backend
 
-Backend API untuk aplikasi CAWIS (personal finance tracker Android yang local-first). Backend menyediakan autentikasi pengguna dan Cloud Sync opsional antara aplikasi mobile dan PostgreSQL/Neon. SQLite di perangkat tetap menjadi penyimpanan utama; aplikasi mobile harus tetap dapat digunakan saat backend tidak tersedia.
+**Auth dan Cloud Sync API untuk aplikasi personal finance local-first.**
 
-![Hono](https://img.shields.io/badge/Hono-5-black?logo=hono&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.12-5FA04E?logo=nodedotjs&logoColor=white)
-![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?logo=drizzle&logoColor=black)
-![Neon PostgreSQL](https://img.shields.io/badge/Neon-PostgreSQL-00E599?logo=postgresql&logoColor=black)
-![Zod](https://img.shields.io/badge/Zod-4-3E67B1?logo=zod&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-deploy-black?logo=vercel&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white)
+Backend API untuk CAWIS, aplikasi Android personal finance tracker yang tetap berjalan penuh secara offline dengan SQLite lokal. Repository ini menyediakan autentikasi pengguna, sinkronisasi opsional antar perangkat, dan penyimpanan cloud di Neon PostgreSQL.
+
+[![Hono](https://img.shields.io/badge/Hono-5-black?style=for-the-badge&logo=hono&logoColor=white)](https://hono.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.12-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?style=for-the-badge&logo=drizzle&logoColor=black)](https://orm.drizzle.team)
+[![Neon PostgreSQL](https://img.shields.io/badge/Neon-PostgreSQL-00E599?style=for-the-badge&logo=postgresql&logoColor=black)](https://neon.com)
+[![Vercel](https://img.shields.io/badge/Vercel-Deploy-black?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com)
+[![Vitest](https://img.shields.io/badge/Vitest-5-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev)
+
+[Quickstart](#quickstart) · [Arsitektur](#arsitektur) · [API](#api) · [Environment](#environment-variables) · [Deployment](#deploy-ke-vercel) · [Batasan](#status-dan-batasan)
+
+</div>
 
 ## Daftar Isi
 
 - [Ringkasan](#ringkasan)
+- [Quickstart](#quickstart)
+- [Arsitektur](#arsitektur)
 - [Stack](#stack)
 - [Fitur](#fitur)
-- [Arsitektur dan Struktur Folder](#arsitektur-dan-struktur-folder)
-- [Menjalankan Lokal](#menjalankan-lokal)
-- [Environment Variables](#environment-variables)
-- [Database dan Migration](#database-dan-migration)
 - [API](#api)
 - [Model Sync](#model-sync)
+- [Environment Variables](#environment-variables)
+- [Database dan Migration](#database-dan-migration)
 - [Keamanan dan Hardening](#keamanan-dan-hardening)
 - [Testing](#testing)
 - [Deploy ke Vercel](#deploy-ke-vercel)
-- [Batasan dan Keputusan yang Masih TBD](#batasan-dan-keputusan-yang-masih-tbd)
+- [Status dan Batasan](#status-dan-batasan)
 - [Dokumentasi Lain](#dokumentasi-lain)
 
 ## Ringkasan
 
-CAWIS adalah aplikasi personal finance tracker dengan pendekatan local-first. Repository ini adalah backend terpisah dari aplikasi Flutter (`../cawis`) yang menyediakan:
+CAWIS adalah aplikasi personal finance tracker local-first. Aplikasi mobile tetap dapat dipakai saat offline; backend ini menangani autentikasi dan sinkronisasi cloud secara opsional.
+
+Backend ini mencakup:
 
 - Registrasi, login, refresh token rotation, dan logout dengan auth self-managed.
 - Profil pengguna terautentikasi.
-- Sinkronisasi perubahan data (push dan pull) berbasis revision, idempotency, cursor opaque, dan tombstone.
+- Sync push dan pull berbasis revision, idempotency, cursor opaque, dan tombstone.
 - Isolasi data per pengguna pada setiap query dan operasi tulis.
 - Response envelope dan error format yang konsisten.
 - Migration database yang ter-commit di repository.
 
 Semua endpoint menggunakan base path `/api/v1` kecuali health check.
+
+## Quickstart
+
+Prasyarat: Node.js `>=22.12.0`, npm, Vercel CLI (`npm i -g vercel`), dan database Neon PostgreSQL.
+
+```bash
+npm install
+cp .env.example .env
+# Isi DATABASE_URL, DATABASE_URL_UNPOOLED, AUTH_JWT_SECRET, dan variabel lain di .env
+
+npm run db:migrate
+vercel dev
+```
+
+Verifikasi tanpa menyalakan dev server:
+
+```bash
+npm run typecheck
+npm test
+node --env-file=.env ./node_modules/@hono/cli/dist/cli.js request /health
+```
+
+Contoh request:
+
+```bash
+curl http://localhost:3000/health
+```
+
+```json
+{
+  "data": { "status": "ok" },
+  "meta": { "request_id": "req_..." }
+}
+```
+
+Catatan: `src/index.ts` hanya default-export Hono app untuk Vercel, sehingga `tsx src/index.ts` tidak membuka port HTTP.
+
+## Arsitektur
+
+```mermaid
+flowchart LR
+  Mobile[Flutter Mobile App] -->|HTTPS JSON| API[Hono API on Vercel]
+  API --> Auth[Auth Module]
+  API --> Sync[Sync Module]
+  Auth --> DB[(Neon PostgreSQL)]
+  Sync --> DB
+```
+
+Backend memakai modular monolith dengan pemisahan konfigurasi, middleware/error bersama, modul domain, dan infrastruktur database.
+
+```text
+.
+├── src/
+│   ├── index.ts                         # Entrypoint Vercel: load env + default export app
+│   ├── app.ts                           # Rakit middleware, route, error handler
+│   ├── config/
+│   │   └── env.ts                       # Validasi env Zod, parsing CORS origins
+│   ├── infrastructure/
+│   │   └── database/
+│   │       ├── client.ts                # createDatabase(): Drizzle + Neon Pool
+│   │       └── schema/
+│   │           ├── auth.ts              # users, refresh_tokens
+│   │           ├── domain.ts            # accounts, categories, transfers, transactions, pockets, budgets, goals
+│   │           ├── sync.ts              # sync_changes, idempotency_records
+│   │           └── index.ts
+│   ├── modules/
+│   │   ├── auth/
+│   │   │   ├── password.ts              # Argon2id hash/verify
+│   │   │   ├── tokens.ts                # JWT access token, refresh token, duration parser
+│   │   │   └── routes.ts                # /api/v1/auth/*
+│   │   ├── users/
+│   │   │   └── routes.ts                # /api/v1/users/me
+│   │   └── sync/
+│   │       ├── entities.ts              # Schema payload entity + mapping kolom DB
+│   │       ├── cursor.ts                # Encode/decode cursor HMAC
+│   │       └── routes.ts                # /api/v1/sync/push dan /changes
+│   └── shared/
+│       ├── errors/app-error.ts          # AppError, errorBody, kode error
+│       ├── http/validate.ts             # Validasi body/query dengan Zod
+│       ├── middleware/
+│       │   ├── auth.ts                  # Bearer auth middleware
+│       │   ├── body-limit.ts            # Body limit 413
+│       │   ├── cors.ts                  # CORS whitelist
+│       │   ├── logger.ts                # Structured request log
+│       │   ├── rate-limit.ts            # Rate limit in-memory per IP
+│       │   └── request-id.ts            # Request ID middleware
+│       └── types.ts                     # Tipe Hono context variables
+├── drizzle/                             # Migration SQL + snapshot/journal Drizzle Kit
+├── tests/                               # Test Vitest per area
+├── dev/                                 # Dokumen PRD/SRS/SDD/API/DB, progres, deployment runbook
+├── drizzle.config.ts
+├── vitest.config.ts
+├── tsconfig.json
+├── package.json
+└── .env.example
+```
 
 ## Stack
 
@@ -91,143 +196,6 @@ Alasan memakai `@noble/hashes` untuk Argon2id: implementation pure JavaScript se
 - Error envelope standar tanpa stack trace dan tanpa detail internal.
 - Logging metadata request saja (tanpa body, token, atau payload finansial).
 
-## Arsitektur dan Struktur Folder
-
-Backend memakai modular monolith dengan pemisahan konfigurasi, middleware/error bersama, modul domain, dan infrastruktur database.
-
-```text
-.
-├── src/
-│   ├── index.ts                         # Entrypoint Vercel: load env + default export app
-│   ├── app.ts                           # Rakit middleware, route, error handler
-│   ├── config/
-│   │   └── env.ts                       # Validasi env Zod, parsing CORS origins
-│   ├── infrastructure/
-│   │   └── database/
-│   │       ├── client.ts                # createDatabase(): Drizzle + Neon Pool
-│   │       └── schema/
-│   │           ├── auth.ts              # users, refresh_tokens
-│   │           ├── domain.ts            # accounts, categories, transfers, transactions, pockets, budgets, goals
-│   │           ├── sync.ts              # sync_changes, idempotency_records
-│   │           └── index.ts
-│   ├── modules/
-│   │   ├── auth/
-│   │   │   ├── password.ts              # Argon2id hash/verify
-│   │   │   ├── tokens.ts                # JWT access token, refresh token, duration parser
-│   │   │   └── routes.ts                # /api/v1/auth/*
-│   │   ├── users/
-│   │   │   └── routes.ts                # /api/v1/users/me
-│   │   └── sync/
-│   │       ├── entities.ts              # Schema payload entity + mapping kolom DB
-│   │       ├── cursor.ts                # Encode/decode cursor HMAC
-│   │       └── routes.ts                # /api/v1/sync/push dan /changes
-│   └── shared/
-│       ├── errors/app-error.ts          # AppError, errorBody, kode error
-│       ├── http/validate.ts             # Validasi body/query dengan Zod
-│       ├── middleware/
-│       │   ├── auth.ts                  # Bearer auth middleware
-│       │   ├── body-limit.ts            # Body limit 413
-│       │   ├── cors.ts                  # CORS whitelist
-│       │   ├── logger.ts                # Structured request log
-│       │   ├── rate-limit.ts            # Rate limit in-memory per IP
-│       │   └── request-id.ts            # Request ID middleware
-│       └── types.ts                     # Tipe Hono context variables
-├── drizzle/                             # Migration SQL + snapshot/journal Drizzle Kit
-├── tests/                               # Test Vitest per area
-├── dev/                                 # Dokumen PRD/SRS/SDD/API/DB, progres, deployment runbook
-├── drizzle.config.ts
-├── vitest.config.ts
-├── tsconfig.json
-├── package.json
-└── .env.example
-```
-
-## Menjalankan Lokal
-
-Prasyarat:
-
-- Node.js >= 22.12.0
-- npm
-- Vercel CLI (`npm i -g vercel`) untuk menjalankan server lokal dengan `vercel dev`
-- Database Neon PostgreSQL (atau PostgreSQL kompatibel yang mendukung driver Neon)
-
-Langkah:
-
-```bash
-npm install
-cp .env.example .env
-# Isi DATABASE_URL, DATABASE_URL_UNPOOLED, AUTH_JWT_SECRET, dan variabel lain di .env
-```
-
-Menjalankan server lokal:
-
-```bash
-vercel dev
-```
-
-Atau tanpa Vercel CLI global:
-
-```bash
-npx vercel dev
-```
-
-Verifikasi cepat tanpa menyalakan dev server:
-
-```bash
-npm run typecheck
-npm test
-node --env-file=.env ./node_modules/@hono/cli/dist/cli.js request /health
-```
-
-Catatan: `src/index.ts` hanya default-export Hono app untuk Vercel, sehingga `tsx src/index.ts` tidak membuka port HTTP.
-
-## Environment Variables
-
-Lihat `.env.example`. Variabel wajib dan opsional:
-
-| Variable | Wajib | Default | Keterangan |
-|---|---|---|---|
-| `NODE_ENV` | tidak | `development` | `development`, `test`, atau `production` |
-| `PORT` | tidak | `3000` | Hanya untuk environment lokal/Vercel dev |
-| `DATABASE_URL` | ya | - | Connection string Neon **pooled** (`-pooler`) untuk runtime |
-| `DATABASE_URL_UNPOOLED` | tidak* | fallback `DATABASE_URL` | Connection string Neon **direct** untuk migration |
-| `CORS_ORIGINS` | tidak | kosong | Daftar origin dipisah koma; `*` mengizinkan semua origin |
-| `AUTH_JWT_SECRET` | ya | - | Secret JWT minimal 32 karakter; generate acak di production |
-| `AUTH_JWT_ISSUER` | ya | - | Klaim `iss` JWT, contoh `cawis-backend` |
-| `AUTH_JWT_AUDIENCE` | ya | - | Klaim `aud` JWT, contoh `cawis-mobile` |
-| `AUTH_ACCESS_TOKEN_TTL` | tidak | `15m` | Durasi access token, format `s`/`m`/`h`/`d` |
-| `AUTH_REFRESH_TOKEN_TTL` | tidak | `30d` | Durasi refresh token, format `s`/`m`/`h`/`d` |
-| `TEST_DATABASE_URL` | tidak | - | Database terpisah opsional untuk integration test |
-| `BODY_LIMIT_BYTES` | tidak | `1048576` | Batas ukuran body request dalam byte |
-| `RATE_LIMIT_MAX` | tidak | `100` | Jumlah request maksimal per IP per window untuk `/api/v1/*` |
-| `RATE_LIMIT_WINDOW_MS` | tidak | `60000` | Window rate limit dalam milidetik |
-
-\* Wajib diisi untuk menjalankan `db:migrate`/`db:generate`; runtime hanya membutuhkan `DATABASE_URL`. Jangan commit file `.env`.
-
-## Database dan Migration
-
-Schema Drizzle berada di `src/infrastructure/database/schema/` dan migration SQL berada di `drizzle/`.
-
-Tabel utama:
-
-- Auth: `users`, `refresh_tokens`
-- Domain: `accounts`, `categories`, `transfer_groups`, `transactions`, `pockets`, `pocket_transactions`, `budgets`, `financial_goals`, `goal_contributions`
-- Sync: `sync_changes`, `idempotency_records`
-
-Membuat migration baru:
-
-```bash
-npm run db:generate
-```
-
-Menerapkan migration ke database:
-
-```bash
-npm run db:migrate
-```
-
-`drizzle.config.ts` memakai `DATABASE_URL_UNPOOLED` (direct) bila tersedia, fallback ke `DATABASE_URL`. Runtime aplikasi memakai `DATABASE_URL` pooled dengan driver Neon WebSocket karena sync push membutuhkan interactive transaction.
-
 ## API
 
 Semua response sukses menggunakan envelope:
@@ -252,11 +220,24 @@ Semua response error menggunakan envelope:
 }
 ```
 
-Kode error yang tersedia: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`, `CONFLICT`, `IDEMPOTENCY_KEY_REUSED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Kode error: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`, `CONFLICT`, `IDEMPOTENCY_KEY_REUSED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+
+### Ringkasan Endpoint
+
+| Method | Path | Auth | Deskripsi |
+|---|---|---|---|
+| GET | `/health` | Publik | Health check |
+| POST | `/api/v1/auth/register` | Publik | Registrasi pengguna |
+| POST | `/api/v1/auth/login` | Publik | Login |
+| POST | `/api/v1/auth/refresh` | Publik | Rotasi refresh token |
+| POST | `/api/v1/auth/logout` | Publik | Revoke refresh token |
+| GET | `/api/v1/users/me` | Bearer | Profil pengguna saat ini |
+| POST | `/api/v1/sync/push` | Bearer + `Idempotency-Key` | Push batch perubahan |
+| GET | `/api/v1/sync/changes` | Bearer | Pull perubahan incremental |
 
 ### Health
 
-`GET /health` — publik.
+`GET /health` — publik, tidak membocorkan detail infrastruktur atau secret.
 
 ```json
 {
@@ -265,13 +246,9 @@ Kode error yang tersedia: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `R
 }
 ```
 
-Tidak membocorkan detail infrastruktur atau secret.
-
 ### Authentication
 
 #### `POST /api/v1/auth/register`
-
-Body:
 
 ```json
 {
@@ -303,8 +280,6 @@ Body sama dengan register. Response `200` sama dengan register. Kredensial salah
 
 #### `POST /api/v1/auth/refresh`
 
-Body:
-
 ```json
 { "refresh_token": "opaque-token" }
 ```
@@ -312,8 +287,6 @@ Body:
 Response `200` berisi user, access token baru, dan refresh token baru (rotasi). Refresh token lama langsung tidak berlaku; reuse menghasilkan `401 UNAUTHENTICATED`.
 
 #### `POST /api/v1/auth/logout`
-
-Body:
 
 ```json
 { "refresh_token": "opaque-token" }
@@ -330,8 +303,6 @@ Logout idempoten; token yang sudah tidak ada tetap menghasilkan sukses.
 ### User
 
 #### `GET /api/v1/users/me`
-
-Header:
 
 ```text
 Authorization: Bearer <access-token>
@@ -352,15 +323,11 @@ Tanpa token atau token invalid/expired menghasilkan `401 UNAUTHENTICATED`.
 
 #### `POST /api/v1/sync/push`
 
-Header:
-
 ```text
 Authorization: Bearer <access-token>
 Idempotency-Key: <unique-key>
 Content-Type: application/json
 ```
-
-Body:
 
 ```json
 {
@@ -422,8 +389,6 @@ Entity type yang didukung: `account`, `category`, `transfer_group`, `transaction
 
 #### `GET /api/v1/sync/changes?cursor=<opaque>&limit=100`
 
-Header:
-
 ```text
 Authorization: Bearer <access-token>
 ```
@@ -469,6 +434,23 @@ Cursor bersifat opaque, terikat user, dan ditandatangani HMAC; cursor dari user 
 
 ## Model Sync
 
+```mermaid
+sequenceDiagram
+  participant M as Mobile App
+  participant A as Hono API
+  participant D as Neon PostgreSQL
+
+  M->>A: POST /api/v1/sync/push (batch + Idempotency-Key)
+  A->>D: Validasi ownership, revision, idempotency
+  D-->>A: results
+  A-->>M: applied / conflict / rejected
+
+  M->>A: GET /api/v1/sync/changes?cursor=...
+  A->>D: Ambil sync_changes setelah sequence cursor
+  D-->>A: changes + next sequence
+  A-->>M: changes + next_cursor + has_more
+```
+
 1. Mobile menyimpan data utama di SQLite lokal dan mencatat perubahan lokal.
 2. Mobile memanggil `POST /api/v1/sync/push` dengan batch operasi dan `Idempotency-Key`.
 3. Server memverifikasi bearer token, memvalidasi envelope, lalu memproses setiap operasi dalam transaksi:
@@ -480,6 +462,53 @@ Cursor bersifat opaque, terikat user, dan ditandatangani HMAC; cursor dari user 
 5. Client menerapkan perubahan secara idempoten dan menyimpan `next_cursor`.
 
 Catatan: `sync_changes` tidak menyimpan snapshot payload per perubahan. Pull mengembalikan state entity terkini untuk operasi upsert dan `payload: null` untuk delete. Jika ada beberapa perubahan untuk entity yang sama dalam satu halaman pull, client harus memprosesnya berurutan atau melakukan upsert idempoten.
+
+## Environment Variables
+
+Lihat `.env.example`. Variabel wajib dan opsional:
+
+| Variable | Wajib | Default | Keterangan |
+|---|---|---|---|
+| `NODE_ENV` | tidak | `development` | `development`, `test`, atau `production` |
+| `PORT` | tidak | `3000` | Hanya untuk environment lokal/Vercel dev |
+| `DATABASE_URL` | ya | - | Connection string Neon **pooled** (`-pooler`) untuk runtime |
+| `DATABASE_URL_UNPOOLED` | tidak* | fallback `DATABASE_URL` | Connection string Neon **direct** untuk migration |
+| `CORS_ORIGINS` | tidak | kosong | Daftar origin dipisah koma; `*` mengizinkan semua origin |
+| `AUTH_JWT_SECRET` | ya | - | Secret JWT minimal 32 karakter; generate acak di production |
+| `AUTH_JWT_ISSUER` | ya | - | Klaim `iss` JWT, contoh `cawis-backend` |
+| `AUTH_JWT_AUDIENCE` | ya | - | Klaim `aud` JWT, contoh `cawis-mobile` |
+| `AUTH_ACCESS_TOKEN_TTL` | tidak | `15m` | Durasi access token, format `s`/`m`/`h`/`d` |
+| `AUTH_REFRESH_TOKEN_TTL` | tidak | `30d` | Durasi refresh token, format `s`/`m`/`h`/`d` |
+| `TEST_DATABASE_URL` | tidak | - | Database terpisah opsional untuk integration test |
+| `BODY_LIMIT_BYTES` | tidak | `1048576` | Batas ukuran body request dalam byte |
+| `RATE_LIMIT_MAX` | tidak | `100` | Jumlah request maksimal per IP per window untuk `/api/v1/*` |
+| `RATE_LIMIT_WINDOW_MS` | tidak | `60000` | Window rate limit dalam milidetik |
+
+\* Wajib diisi untuk menjalankan `db:migrate`/`db:generate`; runtime hanya membutuhkan `DATABASE_URL`. Jangan commit file `.env`.
+
+## Database dan Migration
+
+Schema Drizzle berada di `src/infrastructure/database/schema/` dan migration SQL berada di `drizzle/`.
+
+Tabel utama:
+
+- Auth: `users`, `refresh_tokens`
+- Domain: `accounts`, `categories`, `transfer_groups`, `transactions`, `pockets`, `pocket_transactions`, `budgets`, `financial_goals`, `goal_contributions`
+- Sync: `sync_changes`, `idempotency_records`
+
+Membuat migration baru:
+
+```bash
+npm run db:generate
+```
+
+Menerapkan migration ke database:
+
+```bash
+npm run db:migrate
+```
+
+`drizzle.config.ts` memakai `DATABASE_URL_UNPOOLED` (direct) bila tersedia, fallback ke `DATABASE_URL`. Runtime aplikasi memakai `DATABASE_URL` pooled dengan driver Neon WebSocket karena sync push membutuhkan interactive transaction.
 
 ## Keamanan dan Hardening
 
@@ -537,7 +566,9 @@ curl https://<domain-vercel>/health
 
 Lalu uji flow register, login, push, dan pull. `.vercelignore` mengecualikan `.env*`, `dev/`, `tests/`, config dev, dan markdown dari upload deploy.
 
-## Batasan dan Keputusan yang Masih TBD
+## Status dan Batasan
+
+Status saat ini: **MVP backend selesai dan siap untuk integrasi development mobile**, belum production-ready untuk trafik publik penuh.
 
 - Kontrak payload final tiap entity masih mengikuti skema database dan perlu diselaraskan dengan aplikasi mobile.
 - Pull mengembalikan state entity terkini untuk upsert, bukan snapshot per perubahan.
@@ -546,14 +577,15 @@ Lalu uji flow register, login, push, dan pull. `.vercelignore` mengecualikan `.e
 - Rate limit masih in-memory per instance; untuk trafik multi-instance di Vercel diperlukan shared store (misalnya Redis/Upstash).
 - Belum ada fitur reset password, verifikasi email, ganti password, manajemen device, monitoring/alerting, atau spesifikasi OpenAPI.
 - Batch sync bersifat partial-success per operasi; keputusan final atomic vs partial masih terbuka di dokumen desain.
+- Repository ini belum memiliki file `LICENSE`; tentukan lisensi sebelum dipublikasikan sebagai open source.
 
 ## Dokumentasi Lain
 
-- `dev/BACKEND-PRD.md` — product requirements.
-- `dev/BACKEND-SRS.md` — software requirements specification.
-- `dev/BACKEND-SDD.md` — software design description.
-- `dev/API-SPECIFICATION.md` — spesifikasi API draft.
-- `dev/DATABASE-DESIGN.md` — desain database.
-- `dev/DEPLOYMENT.md` — runbook deployment Vercel.
-- `dev/progres.md` — catatan progres per fase.
-- `AGENTS.md` — panduan singkat untuk agent/kontributor.
+- [`dev/BACKEND-PRD.md`](dev/BACKEND-PRD.md) — product requirements.
+- [`dev/BACKEND-SRS.md`](dev/BACKEND-SRS.md) — software requirements specification.
+- [`dev/BACKEND-SDD.md`](dev/BACKEND-SDD.md) — software design description.
+- [`dev/API-SPECIFICATION.md`](dev/API-SPECIFICATION.md) — spesifikasi API draft.
+- [`dev/DATABASE-DESIGN.md`](dev/DATABASE-DESIGN.md) — desain database.
+- [`dev/DEPLOYMENT.md`](dev/DEPLOYMENT.md) — runbook deployment Vercel.
+- [`dev/progres.md`](dev/progres.md) — catatan progres per fase.
+- [`AGENTS.md`](AGENTS.md) — panduan singkat untuk agent/kontributor.
