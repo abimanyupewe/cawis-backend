@@ -1,6 +1,8 @@
-import { createApp } from './app.js'
+import type { Hono } from 'hono'
+import { createApp } from './create-app.js'
 import { loadEnv } from './config/env.js'
+import type { AppEnv } from './shared/types.js'
 
-const app = createApp(loadEnv())
+const app: Hono<AppEnv> = createApp(loadEnv())
 
 export default app

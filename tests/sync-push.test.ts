@@ -1,7 +1,7 @@
 import 'dotenv/config'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../src/app.js'
+import { createApp } from '../src/create-app.js'
 import { loadEnv, type Env } from '../src/config/env.js'
 import { createDatabase } from '../src/infrastructure/database/client.js'
 import {

@@ -103,7 +103,7 @@ Backend memakai modular monolith dengan pemisahan konfigurasi, middleware/error 
 .
 ├── src/
 │   ├── index.ts                         # Entrypoint Vercel: load env + default export app
-│   ├── app.ts                           # Rakit middleware, route, error handler
+│   ├── create-app.ts                    # Rakit middleware, route, error handler
 │   ├── config/
 │   │   └── env.ts                       # Validasi env Zod, parsing CORS origins
 │   ├── infrastructure/
