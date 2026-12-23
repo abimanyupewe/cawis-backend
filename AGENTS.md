@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Hono app on Vercel. `src/index.ts` loads validated env and default-exports `createApp(env)` from `src/app.ts`; Vercel runs it as the function. Auth: self-managed Argon2id passwords + JWT access tokens + opaque rotating refresh tokens (hashed in DB) on Neon PostgreSQL. Drizzle schema/client live in `src/infrastructure/database/`; auth/user routes are under `/api/v1/auth` and `/api/v1/users`, sync endpoints are not wired yet.
+Hono app on Vercel. `src/index.ts` loads validated env and default-exports `createApp(env)` from `src/app.ts`; Vercel runs it as the function. Auth: self-managed Argon2id passwords + JWT access tokens + opaque rotating refresh tokens (hashed in DB) on Neon PostgreSQL. Drizzle schema/client live in `src/infrastructure/database/`; routes are under `/api/v1/auth`, `/api/v1/users`, and `/api/v1/sync` (push implemented, pull not yet).
 
 ## Repo state
 

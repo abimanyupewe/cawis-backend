@@ -105,3 +105,32 @@ Catatan per fase. Jangan commit/merge otomatis; perubahan dibiarkan untuk direvi
 - TBD / blocker:
   - Belum ada rate limit pada endpoint auth.
   - Sync push/pull masuk Fase 4/5.
+
+## Fase 4 — Sync Push (branch `feat/backend-fase-4-sync-push`)
+
+- Status: selesai
+- Tanggal: 2026-12-23
+- Perubahan:
+  - Tambah `src/modules/sync/entities.ts`: schema Zod payload untuk 9 entity (`account`, `category`, `transfer_group`, `transaction`, `pocket`, `pocket_transaction`, `budget`, `financial_goal`, `goal_contribution`) + mapping payload snake_case ke kolom Drizzle.
+  - Tambah `src/modules/sync/routes.ts`: `POST /api/v1/sync/push` privat.
+    - Wajib header `Idempotency-Key` (maks 255).
+    - Hash request SHA-256 disimpan di `idempotency_records`; replay payload sama mengembalikan response cached, payload beda → 409 `IDEMPOTENCY_KEY_REUSED`.
+    - Validasi envelope (`schema_version: 1`, 1–100 operasi).
+    - Per operasi: cek ownership, revision/base_revision conflict, create/update/upsert, delete tombstone (`deleted_at`), revision increment, catat `sync_changes`.
+    - Batch diproses dalam transaksi; hasil per operasi `applied` / `conflict` / `rejected`.
+    - Payload invalid per operasi → `rejected` `VALIDATION_ERROR`; entity milik user lain → `rejected` `FORBIDDEN`; entity tidak ada → `rejected` `RESOURCE_NOT_FOUND`.
+  - Mount route `/api/v1/sync` di `src/app.ts`.
+  - Tambah test `tests/sync-push.test.ts`: auth, header idempotency, validasi batch, upsert + replay + key reuse, conflict revision, update, tombstone, payload invalid, cross-user isolation, entity missing.
+- Verifikasi:
+  - `npm run typecheck` lulus.
+  - `npm test` lulus (17 test).
+  - `hono routes` akan mencantumkan `/api/v1/sync/push`.
+- Keputusan:
+  - Idempotency per-request lewat header `Idempotency-Key`; `operation_id` hanya untuk korelasi response (belum ada tabel dedupe per operasi).
+  - Batch bersifat partial-success per operasi namun atomik untuk error tak terduga (semua rollback).
+  - Payload entity divalidasi berbasis skema DB karena kontrak final tiap entity masih TBD; field asing diabaikan.
+  - Field `user_id` dari client tidak pernah dipakai untuk ownership.
+- TBD / blocker:
+  - Kontrak payload final tiap entity perlu diselaraskan dengan mobile.
+  - Sync pull (cursor + tombstone) masuk Fase 5.
+  - Rate limit dan batas ukuran body belum diterapkan.
