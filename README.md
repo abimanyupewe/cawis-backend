@@ -29,6 +29,17 @@ npm run db:migrate
 
 Runtime memakai `DATABASE_URL` (pooled, driver Neon WebSocket); migration memakai `DATABASE_URL_UNPOOLED` (direct).
 
+## Deploy ke Vercel
+
+Project ini zero-config Hono di Vercel (Node.js `>=22.12.0`). Langkah lengkap, checklist env, migration, dan verifikasi ada di [dev/DEPLOYMENT.md](dev/DEPLOYMENT.md).
+
+```bash
+npx vercel link
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" # contoh secret
+DATABASE_URL_UNPOOLED="postgresql://..." npm run db:migrate
+npx vercel deploy --prod
+```
+
 ## Endpoint
 
 - `GET /health` — publik.

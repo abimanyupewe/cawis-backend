@@ -20,7 +20,7 @@ Hono app on Vercel. `src/index.ts` loads validated env and default-exports `crea
 - `npm run typecheck`, `npm test`
 - `npx hono --help`; use the Hono CLI (`hono request <path>`, `hono routes`, `hono batch -`) to check changes instead of starting a dev server. It prints JSON to stdout. It does not load `.env` itself, so run it as `node --env-file=.env ./node_modules/@hono/cli/dist/cli.js request /health`.
 - `vc dev` starts the local server for humans only; do not start it to check your work.
-- `vc build` builds, `vc deploy` deploys (needs global Vercel CLI).
+- `vc build` builds, `vc deploy` deploys (needs global Vercel CLI). Deployment setup is zero-config Hono (no `vercel.json`); env checklist and migration steps are in `dev/DEPLOYMENT.md`. `.vercelignore` excludes `.env*`, `dev/`, and `tests/` from deploy uploads. Node `>=22.12.0` is required via `package.json` `engines`.
 
 ## Docs
 

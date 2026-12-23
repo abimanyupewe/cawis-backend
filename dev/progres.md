@@ -184,3 +184,22 @@ Catatan per fase. Jangan commit/merge otomatis; perubahan dibiarkan untuk direvi
   - Rate limit terdistribusi (Redis/Upstash) untuk produksi multi-instance.
   - Retensi tombstone & kebijakan penghapusan akun masih belum ditetapkan.
   - Monitoring/alerting dan OpenAPI belum dibuat.
+
+## Deployment Vercel
+
+- Status: siap deploy (belum di-deploy dari sesi ini)
+- Tanggal: 2026-12-23
+- Perubahan:
+  - Tambah `engines.node >=22.12.0` di `package.json` (syarat Hono v5).
+  - Tambah `.vercelignore` untuk mengecualikan `.env*`, `dev/`, `tests/`, config dev, dan markdown dari upload deploy.
+  - Tambah runbook `dev/DEPLOYMENT.md`: link project, checklist env Production/Preview, migration dengan `DATABASE_URL_UNPOOLED`, deploy preview/prod, dan verifikasi `/health` + flow auth/sync.
+  - Perbarui `README.md` dan `AGENTS.md`.
+- Verifikasi:
+  - `npm run typecheck` lulus.
+  - `npm test` lulus (25 test).
+  - Belum ada deploy/build Vercel dari sesi ini karena project Vercel lokal belum ter-link/terautentikasi.
+- Keputusan:
+  - Tetap zero-config Hono Vercel; tidak menambah `vercel.json`.
+  - Migration dijalankan terkontrol sebelum deploy, bukan otomatis di function.
+- TBD / blocker:
+  - User perlu `npx vercel link`, mengisi env Production/Preview, lalu deploy manual (`npx vercel deploy --prod`).
