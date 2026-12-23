@@ -65,6 +65,19 @@ describe('HTTP foundation', () => {
     expect(denied.headers.get('access-control-allow-origin')).toBeNull()
   })
 
+  it('serves OpenAPI JSON and Scalar docs', async () => {
+    const spec = await app.request('/openapi.json')
+    expect(spec.status).toBe(200)
+    const body = await spec.json()
+    expect(body.openapi).toBe('3.0.3')
+    expect(body.paths['/api/v1/sync/push']).toBeDefined()
+
+    const docs = await app.request('/docs')
+    expect(docs.status).toBe(200)
+    expect(docs.headers.get('content-type')).toContain('text/html')
+    expect(await docs.text()).toContain('scalar')
+  })
+
   it('formats AppError and errorBody correctly', () => {
     const error = new AppError(409, 'CONFLICT', 'Revision conflict.', [{ entity_id: '1' }])
     expect(error.status).toBe(409)
