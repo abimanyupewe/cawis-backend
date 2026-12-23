@@ -77,3 +77,31 @@ Catatan per fase. Jangan commit/merge otomatis; perubahan dibiarkan untuk direvi
 - TBD / blocker:
   - Composite FK ownership `(user_id, parent_id)` belum diterapkan (menunggu keputusan desain).
   - Wiring DB ke app/auth/sync masuk fase berikutnya.
+
+## Fase 3 — Auth & User (branch `feat/backend-fase-3-auth-user`)
+
+- Status: selesai
+- Tanggal: 2026-12-22
+- Perubahan:
+  - Tambah kolom `users.password_hash` (NOT NULL) + migration `drizzle/0001_glossy_molten_man.sql`.
+  - Wiring database ke app lewat `createApp(env, { db })` (default `createDatabase(env.DATABASE_URL).db`).
+  - Tambah modul auth:
+    - `src/modules/auth/password.ts`: hash/verify Argon2id memakai `@noble/hashes` (pure JS, format hash menyimpan salt + parameter).
+    - `src/modules/auth/tokens.ts`: JWT access token (`jose`, HS256) + refresh token opaque random, hash SHA-256 disimpan di DB.
+    - `src/modules/auth/routes.ts`: `POST /api/v1/auth/register`, `/login`, `/refresh` (rotasi + deteksi reuse), `/logout`.
+    - `src/modules/users/routes.ts`: `GET /api/v1/users/me` (privat).
+    - `src/shared/middleware/auth.ts`: bearer auth middleware.
+    - `src/shared/http/validate.ts`: validasi JSON body dengan Zod + error `VALIDATION_ERROR`.
+  - Tambah dependency `jose` dan `@noble/hashes`.
+  - Tambah test terkelompok `tests/auth.test.ts`: validasi payload, register/duplikat, login, proteksi `/users/me`, rotasi/reuse refresh token, logout, parsing durasi token.
+- Verifikasi:
+  - `npm run typecheck` lulus.
+  - `npm test` lulus (13 test, termasuk integration flow ke Neon).
+  - `hono routes` menampilkan 6 route terdaftar.
+- Keputusan:
+  - Self-managed auth: `auth_subject` = email lowercase, password Argon2id, access token JWT 15m, refresh token opaque 30d dengan rotasi dan revoke.
+  - Tidak memakai native addon Argon2 (`@node-rs/argon2`) karena bundler Hono CLI gagal memuat file `.node`; pakai `@noble/hashes` argon2id.
+  - Logout bersifat idempoten dan tidak membocorkan apakah token ada.
+- TBD / blocker:
+  - Belum ada rate limit pada endpoint auth.
+  - Sync push/pull masuk Fase 4/5.

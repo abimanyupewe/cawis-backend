@@ -2,14 +2,17 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { Env } from './config/env.js'
 import { getCorsOrigins } from './config/env.js'
+import { createDatabase, type Database } from './infrastructure/database/client.js'
+import { createAuthRoutes } from './modules/auth/routes.js'
+import { createUsersRoutes } from './modules/users/routes.js'
 import { AppError, errorBody } from './shared/errors/app-error.js'
 import { requestIdMiddleware } from './shared/middleware/request-id.js'
 import { corsMiddleware } from './shared/middleware/cors.js'
+import type { AppEnv } from './shared/types.js'
 
-type Variables = { requestId: string }
-
-export function createApp(env: Env) {
-  const app = new Hono<{ Variables: Variables }>()
+export function createApp(env: Env, deps: { db?: Database } = {}) {
+  const db = deps.db ?? createDatabase(env.DATABASE_URL).db
+  const app = new Hono<AppEnv>()
 
   app.use('*', requestIdMiddleware)
   app.use('*', corsMiddleware(getCorsOrigins(env.CORS_ORIGINS)))
@@ -20,6 +23,9 @@ export function createApp(env: Env) {
       meta: { request_id: c.get('requestId') },
     }),
   )
+
+  app.route('/api/v1/auth', createAuthRoutes(db, env))
+  app.route('/api/v1/users', createUsersRoutes(db, env))
 
   app.notFound((c) =>
     c.json(
